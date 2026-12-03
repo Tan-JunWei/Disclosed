@@ -90,6 +90,7 @@ const config: QuartzConfig = {
         enableSiteMap: true,
         enableRSS: true,
       }),
+      Plugin.ResearchFeed(),
       Plugin.Assets(),
       Plugin.Static(),
       Plugin.NotFoundPage(),

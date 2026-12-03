@@ -23,8 +23,8 @@
       <stop offset="1" stop-color="#B9D4E6"/>
     </linearGradient>
     <linearGradient id="wordmark-ink" x1="82" y1="15" x2="324" y2="50" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#806D9E"/>
-      <stop offset="1" stop-color="#777777"/>
+      <stop stop-color="#9B8BE2"/>
+      <stop offset="1" stop-color="#6677B5"/>
     </linearGradient>
   </defs>
   <rect x=".75" y=".75" width="62.5" height="62.5" rx="15.25" fill="url(#surface)" stroke="url(#edge)" stroke-width="1.5"/>
