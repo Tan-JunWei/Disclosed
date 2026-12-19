@@ -17,7 +17,8 @@
     "build": "(test \"$(git rev-parse --is-shallow-repository 2>/dev/null)\" != true || git fetch --unshallow --quiet) && npm run quartz -- build",
     "check": "tsc --noEmit && npx prettier . --check",
     "format": "npx prettier . --write",
-    "test": "tsx --test \"quartz/**/*.test.ts\""
+    "test": "tsx --test \"quartz/**/*.test.ts\"",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "engines": {
     "npm": ">=9.3.1",
@@ -102,7 +103,9 @@
     "@types/ws": "^8.5.12",
     "@types/yargs": "^17.0.32",
     "esbuild": "^0.19.9",
+    "playwright-core": "^1.66.1",
     "prettier": "^3.3.3",
+    "sharp": "^0.35.6",
     "tsx": "^4.16.2",
     "typescript": "^5.5.3"
   }
