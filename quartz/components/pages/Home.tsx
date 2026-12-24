@@ -622,6 +622,7 @@ const Home: QuartzComponent = (props: QuartzComponentProps) => {
     },
   ]
 
+  const staticDir = joinSegments(pathToRoot(fileData.slug!), "static")
   const heroModule = lazyModuleSrc(fileData.slug!, props.ctx.buildId, "hero-scene")
 
   return (
@@ -635,13 +636,7 @@ const Home: QuartzComponent = (props: QuartzComponentProps) => {
             rel="noopener noreferrer"
             aria-label="Jun Wei Tan on LinkedIn (opens in a new tab)"
           >
-            <img
-              class="lab-avatar"
-              src={joinSegments(pathToRoot(fileData.slug!), "static/avatar.jpg")}
-              width="40"
-              height="40"
-              alt=""
-            />
+            <img class="lab-avatar" src={`${staticDir}/avatar.jpg`} width="40" height="40" alt="" />
             <span class="lab-owner-text">
               <span class="lab-owner-name">Jun Wei Tan</span>
               <span class="lab-owner-role">LinkedIn</span>
@@ -664,16 +659,19 @@ const Home: QuartzComponent = (props: QuartzComponentProps) => {
           {/* fetched while the HTML is still parsing, instead of after the scripts have run */}
           <link rel="modulepreload" href={heroModule} />
           <canvas class="lab-canvas" data-module-src={heroModule} />
-          <svg class="lab-scene-fallback" viewBox="0 0 260 260" fill="none">
-            <g stroke="#9bc7ed" stroke-width="1.2" stroke-linejoin="round">
-              <path d="M130 25C104 47 71 60 43 62c-8 89 18 141 87 173 69-32 95-84 87-173-28-2-61-15-87-37Z" />
-              <path
-                d="M130 45c-23 18-47 27-68 30-4 70 16 111 68 139 52-28 72-69 68-139-21-3-45-12-68-30Z"
-                opacity=".55"
-              />
-              <path d="M102 120V99a28 28 0 0 1 56 0v21m-37 24h18m-9 0v15M96 120h68v61H96z" />
-            </g>
-          </svg>
+          {/* the scene's first frame, shown until the live one has drawn (scripts/hero-poster.mjs) */}
+          {["dark", "light"].map((theme) => (
+            <img
+              class="lab-poster"
+              data-theme={theme}
+              src={`${staticDir}/hero-poster-${theme}.webp`}
+              width="720"
+              height="310"
+              alt=""
+              loading="lazy"
+              decoding="async"
+            />
+          ))}
         </div>
         <figure class="lab-motto">
           <blockquote lang="zh">书山有路勤为径，学海无涯苦作舟</blockquote>

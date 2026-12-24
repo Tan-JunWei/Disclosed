@@ -1,4 +1,4 @@
-import { matchCloud } from "./geometry"
+import { matchCloud } from "./matching"
 
 self.onmessage = (
   event: MessageEvent<{ id: number; source: ArrayBuffer; target: ArrayBuffer }>,

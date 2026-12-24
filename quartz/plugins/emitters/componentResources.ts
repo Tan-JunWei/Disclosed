@@ -6,6 +6,10 @@ import spaRouterScript from "../../components/scripts/spa.inline"
 // @ts-ignore
 import popoverScript from "../../components/scripts/popover.inline"
 // @ts-ignore
+import prefetchScript from "../../components/scripts/prefetch.inline"
+// @ts-ignore
+import offscreenScript from "../../components/scripts/offscreen.inline"
+// @ts-ignore
 import imageLoadingScript from "../../components/scripts/imageLoading.inline"
 import styles from "../../styles/custom.scss"
 import popoverStyle from "../../components/styles/popover.scss"
@@ -72,7 +76,9 @@ async function joinScripts(scripts: string[]): Promise<string> {
 
 function addGlobalPageResources(ctx: BuildCtx, componentResources: ComponentResources) {
   const cfg = ctx.cfg.configuration
-  componentResources.afterDOMLoaded.push(imageLoadingScript)
+  // the prefetch script defines the page cache that the popovers and the router use
+  if (cfg.enableSPA || cfg.enablePopovers) componentResources.afterDOMLoaded.push(prefetchScript)
+  componentResources.afterDOMLoaded.push(imageLoadingScript, offscreenScript)
 
   // popovers
   if (cfg.enablePopovers) {

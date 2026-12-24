@@ -175,34 +175,53 @@
   height: 100%;
 }
 
-.lab-scene-fallback {
+// The scene scales with the stage's height, so the still image does too and stays lined up with it.
+.home-page .lab-poster {
   position: absolute;
-  top: 50%;
+  top: 0;
   left: 50%;
-  width: 82%;
-  max-width: 260px;
-  height: auto;
-  transform: translate(-50%, -50%);
+  width: auto;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  transform: translateX(-50%);
   pointer-events: none;
-  filter: drop-shadow(0 0 5px #9bc7ed22);
-}
+  transition: opacity 0.4s ease-out;
 
-.lab-scene-fallback {
-  opacity: 0;
-}
-
-.lab-hero[data-scene-ready="false"] .lab-scene-fallback {
-  opacity: 1;
-}
-
-@media (scripting: none) {
-  .lab-scene-fallback {
-    opacity: 1;
+  &[data-theme="light"] {
+    display: none;
   }
 }
 
-.lab-hero[data-scene-ready="true"] .lab-canvas {
-  animation: lab-canvas-in 0.4s ease-out both;
+.lab-canvas {
+  position: relative;
+  opacity: 0;
+}
+
+.lab-hero[data-scene-ready="true"] {
+  .lab-canvas {
+    opacity: 1;
+    animation: lab-canvas-in 0.4s ease-out;
+  }
+
+  .lab-poster {
+    opacity: 0;
+  }
+}
+
+// back on the home page with the scene still in memory: no fade
+.lab-hero[data-scene-warm] {
+  .lab-canvas {
+    animation: none;
+  }
+
+  .lab-poster {
+    transition: none;
+  }
 }
 
 @keyframes lab-canvas-in {
@@ -445,11 +464,13 @@
     }
   }
 
-  .lab-scene-fallback {
-    filter: none;
+  .home-page .lab-poster {
+    &[data-theme="dark"] {
+      display: none;
+    }
 
-    g {
-      stroke: var(--secondary);
+    &[data-theme="light"] {
+      display: block;
     }
   }
 

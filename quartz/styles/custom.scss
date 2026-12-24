@@ -540,3 +540,15 @@ pre:not(:has(> code.mermaid)) > code > [data-line] {
     white-space: nowrap;
   }
 }
+
+// set by offscreen.inline.ts on groups of endless decorative animations that are out of view
+[data-offscreen] {
+  &,
+  &::before,
+  &::after,
+  & *,
+  & *::before,
+  & *::after {
+    animation-play-state: paused !important;
+  }
+}

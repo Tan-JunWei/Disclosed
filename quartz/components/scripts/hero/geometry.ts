@@ -1,4 +1,5 @@
 import { BoxGeometry, EdgesGeometry } from "three"
+import { morton } from "./matching"
 
 type Point = [number, number, number]
 export type Edge = [Point, Point] & {
@@ -13,7 +14,6 @@ export interface WireForm {
   name: string
   edges: Edge[]
   vertices: Float32Array
-  lines: Float32Array
   cloud: Float32Array
 }
 const segment = (a: Point, b: Point): Edge => [a, b]
@@ -1820,25 +1820,6 @@ function monitoring(): Edge[] {
   return edges
 }
 
-// Morton ordering keeps corresponding particles in nearby spatial regions.
-function spread(value: number) {
-  let n = value & 1023
-  n = (n | (n << 16)) & 0x030000ff
-  n = (n | (n << 8)) & 0x0300f00f
-  n = (n | (n << 4)) & 0x030c30c3
-  return (n | (n << 2)) & 0x09249249
-}
-
-function morton(point: Point) {
-  const quantize = (v: number) => Math.max(0, Math.min(1023, Math.round(((v + 1.5) / 3) * 1023)))
-  return (
-    (spread(quantize(point[0])) |
-      (spread(quantize(point[1])) << 1) |
-      (spread(quantize(point[2])) << 2)) >>>
-    0
-  )
-}
-
 function sampleEdges(edges: Edge[], count: number): Float32Array {
   const lengths = edges.map(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]))
   const total = lengths.reduce((sum, length) => sum + length, 0)
@@ -1859,71 +1840,36 @@ function sampleEdges(edges: Edge[], count: number): Float32Array {
   return new Float32Array(ordered.flatMap(({ point }) => point))
 }
 
-export function createWireForms(count: number): WireForm[] {
-  const definitions: [string, Edge[]][] = [
-    ["Threat protection", shield()],
-    ["Secure infrastructure", servers()],
-    ["Data security", database()],
-    ["Global threats", globe()],
-    ["Secure development", code()],
-    ["Threat detection", radar()],
-    ["Network security", network()],
-    ["Identity access", fingerprint()],
-    ["Malware defence", malware()],
-    ["Security monitoring", monitoring()],
-  ]
-  return definitions.map(([name, edges]) => {
-    const solid = edges.filter((edge) => !edge.anim)
-    const unique = new Map<string, Point>()
-    for (const edge of solid) for (const point of edge) unique.set(point.join(","), point)
-    const vertices = [...unique.values()]
-    // Curved rings have many sampling vertices, whereas technical markers need only a few.
-    const markerVertices = vertices
-      .filter((_, i) => i % Math.max(1, Math.floor(vertices.length / 18)) === 0)
-      .slice(0, 24)
-    return {
-      name,
-      edges,
-      vertices: new Float32Array(markerVertices.flat()),
-      lines: new Float32Array(edges.flat(2)),
-      cloud: sampleEdges(solid, count),
-    }
-  })
-}
+const FORMS: [name: string, build: () => Edge[]][] = [
+  ["Threat protection", shield],
+  ["Secure infrastructure", servers],
+  ["Data security", database],
+  ["Global threats", globe],
+  ["Secure development", code],
+  ["Threat detection", radar],
+  ["Network security", network],
+  ["Identity access", fingerprint],
+  ["Malware defence", malware],
+  ["Security monitoring", monitoring],
+]
+export const FORM_COUNT = FORMS.length
 
-// Refine the spatial ordering with local nearest-neighbour assignment. This runs once per
-// transition, never per frame. Each target is used exactly once, retaining exact wire geometry.
-export function matchCloud(source: Float32Array, target: Float32Array): Float32Array {
-  if (source.length !== target.length) throw new Error("Particle clouds must have equal sizes")
-  const count = source.length / 3
-  const order = Array.from({ length: count }, (_, i) => i)
-  const keys = Uint32Array.from(order, (i) =>
-    morton([source[i * 3], source[i * 3 + 1], source[i * 3 + 2]]),
-  )
-  order.sort((a, b) => keys[a] - keys[b])
-  const result = new Float32Array(target.length)
-  const block = 32
-  for (let start = 0; start < count; start += block) {
-    const available = Array.from({ length: Math.min(block, count - start) }, (_, i) => start + i)
-    for (let j = start; j < Math.min(start + block, count); j++) {
-      const sourceIndex = order[j]
-      let best = 0,
-        distance = Infinity
-      for (let k = 0; k < available.length; k++) {
-        const at = available[k] * 3,
-          from = sourceIndex * 3
-        const candidate =
-          (source[from] - target[at]) ** 2 +
-          (source[from + 1] - target[at + 1]) ** 2 +
-          (source[from + 2] - target[at + 2]) ** 2
-        if (candidate < distance) {
-          distance = candidate
-          best = k
-        }
-      }
-      const targetIndex = available.splice(best, 1)[0]
-      result.set(target.subarray(targetIndex * 3, targetIndex * 3 + 3), sourceIndex * 3)
-    }
+/** Builds one form. The scene asks for each just before it is needed, so start-up only pays for one. */
+export function createWireForm(index: number, count: number): WireForm {
+  const [name, build] = FORMS[index]
+  const edges = build()
+  const solid = edges.filter((edge) => !edge.anim)
+  const unique = new Map<string, Point>()
+  for (const edge of solid) for (const point of edge) unique.set(point.join(","), point)
+  const vertices = [...unique.values()]
+  // Curved rings have many sampling vertices, whereas technical markers need only a few.
+  const markerVertices = vertices
+    .filter((_, i) => i % Math.max(1, Math.floor(vertices.length / 18)) === 0)
+    .slice(0, 24)
+  return {
+    name,
+    edges,
+    vertices: new Float32Array(markerVertices.flat()),
+    cloud: sampleEdges(solid, count),
   }
-  return result
 }

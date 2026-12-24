@@ -37,26 +37,25 @@ async function showPreview(link: HTMLAnchorElement, { clientX, clientY }: Pointe
   pending = request
   const { signal } = request
   try {
-    const response = await fetch(target, { signal })
-    const contentType = (response.headers.get("content-type") ?? "").split(";")[0].toLowerCase()
-    const isHtml = contentType === "text/html"
-    const isImage = contentType.startsWith("image/")
-    const isPdf = contentType === "application/pdf"
-    if (!response.ok || !(isHtml || isImage || isPdf)) {
-      void response.body?.cancel().catch(() => {})
-      return
-    }
+    // pages come from the cache the router uses, so a preview also readies the page for a click
+    const isAsset = /\/(Assets|static)\//.test(target.pathname)
+    const page = isAsset ? undefined : await window.pages.get(target)
+    if (page && !page.ok) return
 
     const inner = document.createElement("div")
     inner.className = "popover-inner"
-    inner.dataset.contentType = contentType
-    if (isHtml) {
-      const html = parser.parseFromString(await response.text(), "text/html")
-      normalizeRelativeURLs(html, response.url || target)
+    if (page) {
+      inner.dataset.contentType = "text/html"
+      const html = parser.parseFromString(page.html, "text/html")
+      normalizeRelativeURLs(html, page.url)
       inner.append(...html.querySelectorAll(".popover-hint"))
       if (!inner.childElementCount) return
     } else {
-      void response.body?.cancel().catch(() => {})
+      const response = await fetch(target, { signal, method: "HEAD" })
+      const contentType = (response.headers.get("content-type") ?? "").split(";")[0].toLowerCase()
+      const isImage = contentType.startsWith("image/")
+      if (!response.ok || !(isImage || contentType === "application/pdf")) return
+      inner.dataset.contentType = contentType
       if (isImage) {
         const image = document.createElement("img")
         image.src = target.href

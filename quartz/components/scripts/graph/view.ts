@@ -33,6 +33,14 @@ const SWITCH_DELAY = 90
 /** Grace period after leaving a node, so moving to a neighbour does not flash the graph (ms). */
 const LEAVE_DELAY = 180
 const HOVER_FADE = 280
+/**
+ * Drawing a tick costs far more than computing it, so most of the layout is worked out before the
+ * graph first appears and only the last, gentle part is animated. These are d3 "alpha" values, which
+ * fall from 1 as the layout cools. A large graph stops at the time budget and animates the rest.
+ */
+const SETTLED_ALPHA = 0.05
+const STOP_ALPHA = 0.02
+const SETTLE_BUDGET_MS = 40
 
 let relationshipIndex: Promise<RelationshipIndex> | undefined
 const graphRenderVersions = new WeakMap<HTMLElement, number>()
@@ -156,6 +164,8 @@ export async function renderGraph(container: string, fullSlug: FullSlug) {
         .distance(linkDistance),
     )
     .force("center", d3.forceCenter().strength(centerForce))
+    .alphaMin(STOP_ALPHA)
+    .stop()
 
   const height = Math.max(graph.offsetHeight, 250)
   const width = graph.offsetWidth
@@ -452,8 +462,9 @@ export async function renderGraph(container: string, fullSlug: FullSlug) {
     )
   }
 
-  // progress the simulation
-  simulation.on("tick", () => {
+  function draw() {
+    // the page changed or the graph was closed
+    if (!svg.node()?.isConnected) return void simulation.stop()
     link
       .attr("x1", (d: any) => d.source.x)
       .attr("y1", (d: any) => d.source.y)
@@ -461,5 +472,10 @@ export async function renderGraph(container: string, fullSlug: FullSlug) {
       .attr("y2", (d: any) => d.target.y)
     node.attr("cx", (d: any) => d.x).attr("cy", (d: any) => d.y)
     labels.attr("x", (d: any) => d.x).attr("y", (d: any) => d.y)
-  })
+  }
+
+  const deadline = performance.now() + SETTLE_BUDGET_MS
+  while (simulation.alpha() > SETTLED_ALPHA && performance.now() < deadline) simulation.tick()
+  draw()
+  simulation.on("tick", draw).restart()
 }

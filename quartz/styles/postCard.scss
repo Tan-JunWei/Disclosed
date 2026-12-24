@@ -76,6 +76,9 @@
   padding: 1.05rem 1.15rem;
   text-decoration: none;
   font-weight: $normalWeight;
+  // Explore lists every post, so cards out of view are not laid out until they are near the screen
+  content-visibility: auto;
+  contain-intrinsic-size: auto 8.2rem;
 }
 
 .wc-top {

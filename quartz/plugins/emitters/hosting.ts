@@ -54,6 +54,9 @@ export const HostingRules: QuartzEmitterPlugin<{ redirects?: string[] }> = ({
         ...VERSIONED.map((path) => rule(path, `Cache-Control: ${IMMUTABLE}`)),
         rule("/static/fonts/*", `Cache-Control: ${IMMUTABLE}`),
         rule("/Assets/*", `Cache-Control: ${IMAGES}`),
+        ...["avatar.jpg", "hero-poster-dark.webp", "hero-poster-light.webp"].map((file) =>
+          rule(`/static/${file}`, `Cache-Control: ${IMAGES}`),
+        ),
       ]
       if (baseUrl) headers.push(rule(`https://${siteUrl(baseUrl).hostname}/*`, "! X-Robots-Tag"))
 

@@ -90,17 +90,13 @@ async function navigate(url: URL, isBack: boolean = false) {
 
 async function swapPage(url: URL, isBack: boolean, signal: AbortSignal, fullLoad: () => void) {
   p = p || new DOMParser()
-  const response = await fetch(url, { signal })
-  if (!response.headers.get("content-type")?.startsWith("text/html")) {
-    void response.body?.cancel().catch(() => {})
-    return fullLoad()
-  }
-  const contents = await response.text()
+  const page = await window.pages.get(url)
   if (signal.aborted) return
-  const destination = response.redirected ? new URL(response.url) : url
-  if (response.redirected && !destination.hash) destination.hash = url.hash
+  if (!page) return fullLoad()
+  const destination = page.redirected ? new URL(page.url) : url
+  if (page.redirected && !destination.hash) destination.hash = url.hash
 
-  const html = p.parseFromString(contents, "text/html")
+  const html = p.parseFromString(page.html, "text/html")
   // after a deploy the new page may need scripts and styles this tab does not have
   const nextVersion = buildVersion(html)
   if (!html.body.dataset.slug) return fullLoad()
@@ -159,7 +155,7 @@ async function swapPage(url: URL, isBack: boolean, signal: AbortSignal, fullLoad
   // at this point everything is loaded so changing the url should resolve to the correct addresses
   if (!isBack) {
     history.pushState({}, "", destination)
-  } else if (response.redirected) {
+  } else if (page.redirected) {
     history.replaceState({}, "", destination)
   }
   notifyNav(getFullSlug(window))

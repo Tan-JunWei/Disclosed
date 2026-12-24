@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
+  type Camera,
   Color,
   CustomBlending,
   Float32BufferAttribute,
@@ -25,7 +26,8 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three"
-import { createWireForms, matchCloud } from "./geometry"
+import { FORM_COUNT, createWireForm, type WireForm } from "./geometry"
+import { matchCloud } from "./matching"
 import { createGuidePaths, GUIDE_STEPS } from "./guides"
 import {
   ambientVertex,
@@ -58,13 +60,40 @@ const MORPH_SECONDS = 2.6
 const SPEED = 1.2
 const holdSeconds = (index: number) => (index === 6 ? NETWORK_HOLD_SECONDS : HOLD_SECONDS)
 
-/** A home-only scene. Particle trajectories are evaluated entirely in the vertex shader. */
+/** How long the browser gets to restore a lost WebGL context before the scene is rebuilt. */
+const RESTORE_WAIT_MS = 3000
+const MAX_REBUILDS = 2
+
+const whenIdle = (task: () => void) =>
+  "requestIdleCallback" in window
+    ? window.requestIdleCallback(task, { timeout: 500 })
+    : setTimeout(task, 50)
+
+type HeroScene = ReturnType<typeof createScene>
+/**
+ * One scene serves the whole visit. Leaving the home page only suspends it, because freeing a WebGL
+ * context blocks the page change and coming back would have to compile every shader again.
+ */
+let live: HeroScene | undefined
+let rebuilds = 0
+
 export function mountHero(root: HTMLElement): () => void {
-  // The router can reuse the canvas after its previous WebGL context was disposed.
-  const previous = root.querySelector<HTMLCanvasElement>(".lab-canvas")!
-  const canvas = previous.cloneNode(false) as HTMLCanvasElement
-  previous.replaceWith(canvas)
-  const stage = root.querySelector<HTMLElement>(".lab-visual")!
+  if (live?.isLost()) {
+    live.dispose()
+    live = undefined
+  }
+  live ??= createScene(root)
+  live.attach(root)
+  return () => live?.suspend()
+}
+
+/** Particle trajectories are evaluated entirely in the vertex shader. */
+function createScene(initialRoot: HTMLElement) {
+  let root = initialRoot
+  let stage = root.querySelector<HTMLElement>(".lab-visual")!
+  const canvas = root
+    .querySelector<HTMLCanvasElement>(".lab-canvas")!
+    .cloneNode(false) as HTMLCanvasElement
   const preference = matchMedia("(prefers-reduced-motion: reduce)")
   const mobile = matchMedia("(max-width: 600px)")
   const renderer = new WebGLRenderer({
@@ -76,6 +105,8 @@ export function mountHero(root: HTMLElement): () => void {
   })
   renderer.setClearColor(0x000000, 0)
   renderer.info.autoReset = false
+  // Reading a program's log waits for its compilation. programsReady() checks the link status instead.
+  renderer.debug.checkShaderErrors = false
   const gl = renderer.getContext()
   const debugInfo = gl.getExtension("WEBGL_debug_renderer_info")
   const software = debugInfo
@@ -85,7 +116,8 @@ export function mountHero(root: HTMLElement): () => void {
     : false
   const count = mobile.matches || software ? 2800 : 3600
 
-  const forms = createWireForms(count)
+  const forms: WireForm[] = []
+  const form = (index: number) => (forms[index] ??= createWireForm(index, count))
   const scene = new Scene()
   const camera = new PerspectiveCamera(36, 1, 0.1, 30)
   camera.position.z = 5.7
@@ -129,7 +161,13 @@ export function mountHero(root: HTMLElement): () => void {
     blending: AdditiveBlending,
     toneMapped: false,
   }
-  const lineGeometries = forms.map((form) => {
+  const lineGeometries: InstancedBufferGeometry[] = []
+  const nodeGeometries: BufferGeometry[] = []
+  const lineGeometry = (index: number) =>
+    (lineGeometries[index] ??= createLineGeometry(form(index)))
+  const nodeGeometry = (index: number) =>
+    (nodeGeometries[index] ??= createNodeGeometry(form(index)))
+  function createLineGeometry(form: WireForm) {
     // Screen-space capsules keep outlines substantial on every WebGL implementation.
     const geometry = ownGeometry(new InstancedBufferGeometry())
     const quad = new PlaneGeometry(1, 1)
@@ -175,12 +213,12 @@ export function mountHero(root: HTMLElement): () => void {
     geometry.instanceCount = form.edges.length
     geometry.boundingSphere = new Sphere(new Vector3(), 2.3)
     return geometry
-  })
-  const nodeGeometries = forms.map((form) => {
+  }
+  function createNodeGeometry(form: WireForm) {
     const geometry = ownGeometry(new BufferGeometry())
     geometry.setAttribute("position", new BufferAttribute(form.vertices, 3))
     return geometry
-  })
+  }
   const lineMaterial = (role: number) =>
     ownMaterial(
       new ShaderMaterial({
@@ -206,13 +244,15 @@ export function mountHero(root: HTMLElement): () => void {
         fragmentShader: nodeFragment,
       }),
     )
-  const outgoing = new Mesh(lineGeometries[0], lineMaterial(0))
-  const incoming = new Mesh(lineGeometries[0], lineMaterial(1))
-  const outgoingNodes = new Points(nodeGeometries[0], nodeMaterial(0))
-  const incomingNodes = new Points(nodeGeometries[0], nodeMaterial(1))
+  const outgoing = new Mesh(lineGeometry(0), lineMaterial(0))
+  const incoming = new Mesh(lineGeometry(0), lineMaterial(1))
+  const outgoingNodes = new Points(nodeGeometry(0), nodeMaterial(0))
+  const incomingNodes = new Points(nodeGeometry(0), nodeMaterial(1))
   incoming.visible = incomingNodes.visible = false
   object.add(outgoing, incoming, outgoingNodes, incomingNodes)
 
+  // Effects that only later forms use. They are compiled after the first frame is on screen.
+  const effects = new Group()
   const radarUniforms = { ...common, uRadarSource: { value: 0 }, uRadarTarget: { value: 0 } }
   const radar = new Mesh(
     ownGeometry(new PlaneGeometry(2, 2)),
@@ -227,7 +267,7 @@ export function mountHero(root: HTMLElement): () => void {
   )
   radar.position.z = 0.16
   radar.visible = false
-  object.add(radar)
+  effects.add(radar)
 
   const biometric = new Mesh(
     ownGeometry(new PlaneGeometry(2.2, 2.2)),
@@ -242,7 +282,7 @@ export function mountHero(root: HTMLElement): () => void {
   )
   biometric.position.z = 0.22
   biometric.visible = false
-  object.add(biometric)
+  effects.add(biometric)
 
   // Gradient effects (infection wave, eye glow) share one plane behind the wires.
   const fx = new Mesh(
@@ -258,7 +298,7 @@ export function mountHero(root: HTMLElement): () => void {
   )
   fx.position.z = 0.2
   fx.visible = false
-  object.add(fx)
+  effects.add(fx)
 
   const particleGeometry = ownGeometry(new InstancedBufferGeometry())
   const quad = new PlaneGeometry(1, 1)
@@ -302,12 +342,12 @@ export function mountHero(root: HTMLElement): () => void {
     ;(attribute.array as Float32Array).set(cloud)
     attribute.needsUpdate = true
   }
-  let currentCloud = forms[0].cloud.slice()
+  let currentCloud = form(0).cloud.slice()
   let targetCloud = currentCloud
   upload(sources, currentCloud)
   upload(destinations, currentCloud)
 
-  const guidePaths = forms.map((_, index) => createGuidePaths(index))
+  const guidePaths = Array.from({ length: FORM_COUNT }, (_, index) => createGuidePaths(index))
   const guideUniforms = {
     ...common,
     uGuideStyleFrom: { value: guidePaths[0].style },
@@ -516,6 +556,10 @@ export function mountHero(root: HTMLElement): () => void {
   let frame = 0,
     disposed = false,
     contextLost = false,
+    attached = false,
+    ready = false,
+    prepareSerial = 0,
+    restoreTimer = 0,
     visible = true
   // Pointer offset from the viewport centre in [-1, 1], eased so the object turns gently towards it.
   const pointer = { tx: 0, ty: 0, x: 0, y: 0 }
@@ -585,7 +629,7 @@ export function mountHero(root: HTMLElement): () => void {
   }
 
   function resize() {
-    if (disposed || contextLost) return
+    if (!canDraw()) return
     const bounds = stage.getBoundingClientRect()
     width = Math.max(1, bounds.width)
     height = Math.max(1, bounds.height)
@@ -628,8 +672,73 @@ export function mountHero(root: HTMLElement): () => void {
     render()
   }
 
+  const canDraw = () => ready && attached && !disposed && !contextLost
+
+  /** Resolves once every program has linked, without blocking the page while the driver works. */
+  async function programsReady(isCurrent: () => boolean) {
+    const parallel = gl.getExtension("KHR_parallel_shader_compile")
+    const programs = () =>
+      (renderer.info.programs ?? []).map(
+        (entry) => (entry as unknown as { program: WebGLProgram }).program,
+      )
+    if (parallel) {
+      while (
+        isCurrent() &&
+        programs().some((p) => !gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR))
+      )
+        await new Promise((resolve) => setTimeout(resolve, 16))
+    }
+    // a lost context reports every program as unlinked, and restored() compiles them again
+    if (!isCurrent() || gl.isContextLost()) return false
+    if (programs().some((p) => !gl.getProgramParameter(p, gl.LINK_STATUS)))
+      throw new Error("A hero shader failed to link")
+    return true
+  }
+
+  /** Compiles for the target each pass draws into, because the target is part of a program's key. */
+  function compile(content: Scene | Group, view: Camera, target: WebGLRenderTarget | null) {
+    renderer.setRenderTarget(target)
+    renderer.compile(content, view)
+  }
+
+  async function prepare() {
+    const serial = ++prepareSerial
+    const isCurrent = () => serial === prepareSerial && !disposed && !contextLost
+    try {
+      compile(scene, camera, sceneTarget)
+      compile(particleScene, camera, particleTarget)
+      for (const [material, target] of [
+        [blurMaterial, blurA],
+        [auraMaterial, auraA],
+        [finalMaterial, null],
+      ] as const) {
+        postTriangle.material = material
+        compile(postScene, postCamera, target)
+      }
+      if (!(await programsReady(isCurrent))) return
+      ready = true
+      if (attached) show()
+      if (effects.parent) return
+      await new Promise<void>((resolve) => whenIdle(resolve))
+      if (!isCurrent()) return
+      compile(effects, camera, sceneTarget)
+      if (await programsReady(isCurrent)) object.add(effects)
+    } catch (error) {
+      console.warn("Interactive scene unavailable. Keeping the still image.", error)
+    }
+  }
+
+  function show() {
+    resize()
+    root.dataset.sceneReady = "true"
+    root.dataset.sceneObject = form(currentIndex).name
+    root.dataset.sceneState = transitionStart >= 0 ? "morphing" : "holding"
+    prepareNext()
+    start()
+  }
+
   function render() {
-    if (disposed || contextLost) return
+    if (!canDraw()) return
     renderer.info.reset()
     renderer.setRenderTarget(sceneTarget)
     renderer.render(scene, camera)
@@ -664,13 +773,18 @@ export function mountHero(root: HTMLElement): () => void {
 
   function prepareNext() {
     if (disposed || contextLost || preparing || prepared || preference.matches) return
-    const index = (currentIndex + 1) % forms.length
+    const index = (currentIndex + 1) % FORM_COUNT
     const serial = ++correspondenceSerial
     preparing = true
-    void correspond(currentCloud, forms[index].cloud).then((cloud) => {
+    whenIdle(() => {
       if (disposed || serial !== correspondenceSerial) return
-      preparing = false
-      prepared = { index, cloud }
+      lineGeometry(index)
+      nodeGeometry(index)
+      void correspond(currentCloud, form(index).cloud).then((cloud) => {
+        if (disposed || serial !== correspondenceSerial) return
+        preparing = false
+        prepared = { index, cloud }
+      })
     })
   }
 
@@ -681,8 +795,8 @@ export function mountHero(root: HTMLElement): () => void {
     prepared = null
     upload(destinations, targetCloud)
     setGuides(currentIndex, targetIndex)
-    incoming.geometry = lineGeometries[targetIndex]
-    incomingNodes.geometry = nodeGeometries[targetIndex]
+    incoming.geometry = lineGeometry(targetIndex)
+    incomingNodes.geometry = nodeGeometry(targetIndex)
     incoming.visible = incomingNodes.visible = true
     common.uProgress.value = 0
     common.uTransition.value = 1
@@ -699,13 +813,13 @@ export function mountHero(root: HTMLElement): () => void {
     currentCloud = targetCloud
     upload(sources, currentCloud)
     setGuides(currentIndex, currentIndex)
-    outgoing.geometry = lineGeometries[currentIndex]
-    outgoingNodes.geometry = nodeGeometries[currentIndex]
+    outgoing.geometry = lineGeometry(currentIndex)
+    outgoingNodes.geometry = nodeGeometry(currentIndex)
     incoming.visible = incomingNodes.visible = false
     common.uProgress.value = common.uTransition.value = 0
     transitionStart = -1
     if (time - cycleStart > holdSeconds(currentIndex) + MORPH_SECONDS) cycleStart = time
-    root.dataset.sceneObject = forms[currentIndex].name
+    root.dataset.sceneObject = form(currentIndex).name
     root.dataset.sceneState = "holding"
     prepareNext()
   }
@@ -789,9 +903,7 @@ export function mountHero(root: HTMLElement): () => void {
     if (!frame) frame = requestAnimationFrame(animate)
   }
   function canRun() {
-    return (
-      !disposed && !contextLost && !paused && visible && !document.hidden && !preference.matches
-    )
+    return canDraw() && !paused && visible && !document.hidden && !preference.matches
   }
   function start() {
     if (!frame && canRun()) {
@@ -854,16 +966,28 @@ export function mountHero(root: HTMLElement): () => void {
     event.preventDefault()
     if (disposed) return
     contextLost = true
+    ready = false
     stop()
-    root.dataset.sceneReady = "false"
+    delete root.dataset.sceneReady
+    window.clearTimeout(restoreTimer)
+    restoreTimer = window.setTimeout(rebuild, RESTORE_WAIT_MS)
   }
   function restored() {
     if (disposed) return
+    window.clearTimeout(restoreTimer)
     contextLost = false
-    resize()
-    root.dataset.sceneReady = "true"
-    prepareNext()
-    start()
+    void prepare()
+  }
+  function rebuild() {
+    if (!contextLost || !attached || rebuilds >= MAX_REBUILDS) return
+    rebuilds++
+    const target = root
+    suspend()
+    try {
+      mountHero(target)
+    } catch (error) {
+      console.warn("Interactive scene unavailable. Keeping the still image.", error)
+    }
   }
   const intersection = new IntersectionObserver(
     ([entry]) => {
@@ -873,31 +997,39 @@ export function mountHero(root: HTMLElement): () => void {
     },
     { threshold: 0 },
   )
-  const resizer = new ResizeObserver(resize)
-  intersection.observe(stage)
-  resizer.observe(stage)
-  preference.addEventListener("change", preferenceChanged)
-  document.addEventListener("themechange", themeChanged)
-  window.addEventListener("pointermove", pointerMoved, { passive: true })
-  document.documentElement.addEventListener("pointerleave", pointerLeft)
-  document.addEventListener("visibilitychange", visibilityChanged)
+  const resizer = new ResizeObserver(() => {
+    const bounds = stage.getBoundingClientRect()
+    if (Math.max(1, bounds.width) !== width || Math.max(1, bounds.height) !== height) resize()
+  })
   canvas.addEventListener("webglcontextlost", lost)
   canvas.addEventListener("webglcontextrestored", restored)
-  resize()
-  root.dataset.sceneReady = "true"
-  root.dataset.sceneObject = forms[0].name
-  root.dataset.sceneState = "holding"
-  prepareNext()
-  start()
+  void prepare()
 
-  return () => {
-    if (disposed) return
-    disposed = true
-    correspondenceSerial++
-    worker?.terminate()
-    jobs.forEach((job) => job.resolve(new Float32Array()))
-    jobs.clear()
+  function attach(nextRoot: HTMLElement) {
+    root = nextRoot
+    stage = root.querySelector<HTMLElement>(".lab-visual")!
+    root.querySelector(".lab-canvas")!.replaceWith(canvas)
+    attached = true
+    visible = true
+    theme.target = theme.uniform.value = isLight() ? 1 : 0
+    intersection.observe(stage)
+    resizer.observe(stage)
+    preference.addEventListener("change", preferenceChanged)
+    document.addEventListener("themechange", themeChanged)
+    window.addEventListener("pointermove", pointerMoved, { passive: true })
+    document.documentElement.addEventListener("pointerleave", pointerLeft)
+    document.addEventListener("visibilitychange", visibilityChanged)
+    if (ready) {
+      root.dataset.sceneWarm = "true"
+      show()
+    }
+  }
+
+  function suspend() {
+    if (!attached) return
     stop()
+    attached = false
+    pointerLeft()
     intersection.disconnect()
     resizer.disconnect()
     preference.removeEventListener("change", preferenceChanged)
@@ -905,22 +1037,26 @@ export function mountHero(root: HTMLElement): () => void {
     window.removeEventListener("pointermove", pointerMoved)
     document.documentElement.removeEventListener("pointerleave", pointerLeft)
     document.removeEventListener("visibilitychange", visibilityChanged)
+    // the router reuses elements, so it gets a plain canvas and this one stays with the scene
+    canvas.replaceWith(canvas.cloneNode(false))
+    // the frame buffers are most of the memory, and resize() allocates them again
+    for (const target of [sceneTarget, blurA, blurB, auraA, auraB, particleTarget]) target.dispose()
+  }
+
+  function dispose() {
+    if (disposed) return
+    suspend()
+    disposed = true
+    window.clearTimeout(restoreTimer)
+    worker?.terminate()
+    jobs.forEach((job) => job.resolve(new Float32Array()))
+    jobs.clear()
     canvas.removeEventListener("webglcontextlost", lost)
     canvas.removeEventListener("webglcontextrestored", restored)
-    canvas.replaceWith(canvas.cloneNode(false))
     geometries.forEach((geometry) => geometry.dispose())
     materials.forEach((material) => material.dispose())
-    sceneTarget.dispose()
-    blurA.dispose()
-    blurB.dispose()
-    auraA.dispose()
-    auraB.dispose()
-    particleTarget.dispose()
-    renderer.renderLists.dispose()
     renderer.dispose()
-    renderer.forceContextLoss()
-    scene.clear()
-    particleScene.clear()
-    postScene.clear()
   }
+
+  return { attach, suspend, dispose, isLost: () => contextLost }
 }

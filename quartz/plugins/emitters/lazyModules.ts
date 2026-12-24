@@ -2,6 +2,7 @@ import { build } from "esbuild"
 import { QuartzEmitterPlugin } from "../types"
 import { FullSlug, QUARTZ, joinSegments } from "../../util/path"
 import type { LazyModule } from "../../util/resources"
+import { trimHeroBundle } from "../../util/bundleTrim"
 import { write } from "./helpers"
 
 const SCRIPTS = joinSegments(QUARTZ, "components/scripts")
@@ -46,6 +47,7 @@ export const LazyModules: QuartzEmitterPlugin = () => ({
       minify: true,
       write: false,
       legalComments: "none",
+      plugins: [trimHeroBundle],
     })
     return Promise.all(
       result.outputFiles.map((file) =>
