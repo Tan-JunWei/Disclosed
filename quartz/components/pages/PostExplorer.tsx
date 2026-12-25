@@ -5,6 +5,7 @@ import { buildPostEntries, computeFacets } from "../../util/posts"
 import { findSection } from "../../util/sections"
 import { TECHNIQUE_FAMILIES, tagLabel } from "../../util/techniques"
 import { PostCard } from "../PostCard"
+import { OverviewStats } from "../OverviewStats"
 import style from "../styles/postExplorer.scss"
 // @ts-ignore
 import script from "../scripts/postExplorer.inline"
@@ -153,7 +154,8 @@ export default ((opts?: PostExplorerOptions) => {
       : allEntries
     const facets = computeFacets(entries)
     // what this list is called: "advisories" inside the research section, "posts" everywhere else
-    const noun = findSection(opts?.lockedSection)?.noun.many ?? "posts"
+    const section = findSection(opts?.lockedSection)
+    const noun = section?.noun.many ?? "posts"
 
     const sorted = [...entries].sort((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0))
 
@@ -172,6 +174,7 @@ export default ((opts?: PostExplorerOptions) => {
     return (
       <div class="wc-root popover-hint" data-noun={noun}>
         {introJsx && <article class="wc-intro">{introJsx}</article>}
+        {section && <OverviewStats section={section} entries={entries} />}
         <div class="wc-controls">
           <div class="wc-search-row">
             <div class="wc-search">

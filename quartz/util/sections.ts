@@ -2,6 +2,30 @@ import { FullSlug } from "./path"
 
 export type SectionKind = "ctf" | "research" | "article"
 
+export type OverviewIcon =
+  | "shield"
+  | "flag"
+  | "box"
+  | "bug"
+  | "link"
+  | "grid"
+  | "wrench"
+  | "code"
+  | "network"
+  | "log"
+  | "pulse"
+  | "gauge"
+
+/** A figure at the top of a landing page. The object form counts the posts that carry a tag. */
+export type OverviewFigure =
+  | "categories"
+  | "techniques"
+  | "mediumOrHarder"
+  | "projects"
+  | "cves"
+  | "weaknesses"
+  | { tag: string; label: string; icon: OverviewIcon }
+
 export interface Section {
   /** Top-level content folder. Also the value used by the `section` filter. */
   folder: string
@@ -22,6 +46,8 @@ export interface Section {
   art?: "lens"
   /** Colour of the section's posts in the graph: the `<key>` of `--graph-node-<key>` in graph.scss. */
   graphColour?: string
+  /** The figures shown beside the post count at the top of the landing page, in order. */
+  overview: readonly OverviewFigure[]
   blurb: string
   noun: { one: string; many: string }
 }
@@ -43,6 +69,7 @@ export const SECTIONS: readonly Section[] = [
     searchLabel: "picoCTF",
     kind: "ctf",
     landing: "PicoCTF/PicoCTF-Writeups" as FullSlug,
+    overview: ["categories", "techniques", { tag: "Python", label: "using Python", icon: "code" }],
     blurb: "Writeups for picoCTF challenges.",
     noun: { one: "writeup", many: "writeups" },
   },
@@ -57,6 +84,7 @@ export const SECTIONS: readonly Section[] = [
     searchLabel: "HNF26",
     kind: "ctf",
     landing: "HNF26/HNF26-Writeups" as FullSlug,
+    overview: ["categories", "techniques", { tag: "Python", label: "using Python", icon: "code" }],
     blurb: "Writeups for the HNF26 CTF.",
     noun: { one: "writeup", many: "writeups" },
   },
@@ -68,6 +96,11 @@ export const SECTIONS: readonly Section[] = [
     kind: "ctf",
     art: "lens",
     landing: "HackTheBox/HackTheBox-Sherlocks" as FullSlug,
+    overview: [
+      { tag: "ActiveDirectory", label: "on Active Directory", icon: "network" },
+      { tag: "EventLogs", label: "with event logs", icon: "log" },
+      { tag: "pcap", label: "with packet captures", icon: "pulse" },
+    ],
     blurb:
       "Incident investigations from retired HackTheBox Sherlocks, using event logs, file system records and packet captures.",
     noun: { one: "writeup", many: "writeups" },
@@ -79,6 +112,7 @@ export const SECTIONS: readonly Section[] = [
     searchLabel: "Original CTF",
     kind: "ctf",
     landing: "Challenge-Creation/CTF-Challenges-I've-Created" as FullSlug,
+    overview: ["categories", "techniques", "mediumOrHarder"],
     blurb: "Descriptions and solutions for challenges I've created.",
     noun: { one: "challenge", many: "challenges" },
   },
@@ -88,6 +122,7 @@ export const SECTIONS: readonly Section[] = [
     label: "Vulnerability Research",
     kind: "research",
     landing: "Vulnerability-Research/Vulnerability-Research" as FullSlug,
+    overview: ["projects", "cves", "weaknesses"],
     blurb: "Vulnerabilities I have found in open-source projects, and how they were disclosed.",
     noun: { one: "advisory", many: "advisories" },
   },

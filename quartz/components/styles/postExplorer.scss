@@ -9,6 +9,114 @@
   margin-bottom: 1.6rem;
 }
 
+// The panel of figures under a landing page's intro. A glow in the site's two accents circles the
+// edge. The icon colours go by position, so every collection's panel looks the same.
+@property --wc-stats-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.wc-stats {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1.6rem;
+  padding: 1.05rem 1.3rem;
+  list-style: none;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    conic-gradient(
+        from var(--wc-stats-angle),
+        var(--border) 0 55%,
+        var(--secondary) 75%,
+        var(--tertiary) 88%,
+        var(--border)
+      )
+      border-box;
+  box-shadow: var(--surface-shadow);
+  animation: wc-stats-glow 9s linear infinite;
+
+  li {
+    --icon: hsl(205 75% 40%);
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+
+    &:nth-child(2) {
+      --icon: hsl(265 48% 52%);
+    }
+    &:nth-child(3) {
+      --icon: hsl(340 62% 47%);
+    }
+    &:nth-child(4) {
+      --icon: hsl(168 70% 30%);
+    }
+  }
+
+  svg {
+    flex: none;
+    width: 1.65rem;
+    fill: none;
+    stroke: var(--icon);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  strong {
+    display: block;
+    color: var(--dark);
+    font-family: var(--headerFont);
+    font-size: 1.35rem;
+    font-weight: $boldWeight;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    display: block;
+    color: var(--darkgray);
+    font-size: 0.82rem;
+    line-height: 1.3;
+  }
+
+  @media (max-width: $mobileBreakpoint) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 1rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+:root[saved-theme="dark"] .wc-stats li {
+  --icon: hsl(203 80% 66%);
+
+  &:nth-child(2) {
+    --icon: hsl(262 80% 78%);
+  }
+  &:nth-child(3) {
+    --icon: hsl(342 80% 73%);
+  }
+  &:nth-child(4) {
+    --icon: hsl(166 55% 56%);
+  }
+}
+
+@keyframes wc-stats-glow {
+  to {
+    --wc-stats-angle: 360deg;
+  }
+}
+
 .wc-controls {
   display: flex;
   flex-direction: column;
