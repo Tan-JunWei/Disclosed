@@ -1,5 +1,8 @@
 <h1 align="center">
-  <img width="254" height="50" src="https://raw.githubusercontent.com/Tan-JunWei/Disclosed/v4/quartz/static/logo.svg?v=0db5412d" alt="Disclosed" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Tan-JunWei/Disclosed/v4/quartz/static/logo-dark.svg?v=1ca12300" />
+    <img width="268" height="50" src="https://raw.githubusercontent.com/Tan-JunWei/Disclosed/v4/quartz/static/logo.svg?v=1ca12300" alt="Disclosed" />
+  </picture>
 </h1>
 
 Welcome to my cybersecurity blog! Here you'll find writeups for CTF challenges I've tackled, investigations from HackTheBox Sherlocks, original challenges I've created, and vulnerabilities I've found in open-source software.

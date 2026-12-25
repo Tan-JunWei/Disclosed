@@ -18,6 +18,19 @@
   height: 2.25rem;
 }
 
+.site-logo.for-dark {
+  display: none;
+}
+
+:root[saved-theme="dark"] .site-logo {
+  &.for-light {
+    display: none;
+  }
+  &.for-dark {
+    display: block;
+  }
+}
+
 @media (max-width: $fullPageWidth) {
   .site-logo {
     height: 1.75rem;
