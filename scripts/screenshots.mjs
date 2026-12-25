@@ -149,6 +149,8 @@ async function capture(browser, baseUrl, shot) {
     reducedMotion: "reduce",
   })
   await context.addInitScript(() => localStorage.setItem("theme", "dark"))
+  // the site skips the hero scene without a GPU, which is how this browser runs
+  await context.addInitScript(() => (window.forceHeroScene = true))
   const page = await context.newPage()
   try {
     await page.goto(baseUrl + shot.path, { waitUntil: "load" })

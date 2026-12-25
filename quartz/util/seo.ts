@@ -195,7 +195,8 @@ export function metaDescription(
     case "tag": {
       if (slug === "tags/index") return truncate(`Every tag used on ${cfg.pageTitle}.`)
       const tag = file.frontmatter?.title ?? slug.slice("tags/".length)
-      const tagged = filesTagged(allFiles, tag)
+      // the title is the tag's readable name ("Morse Code"), while posts carry the tag itself
+      const tagged = filesTagged(allFiles, slug.slice("tags/".length))
       if (!tagged.length) break
       const titles = tagged.map((f) => f.frontmatter?.title ?? "").filter(Boolean)
       const noun = tagged.length === 1 ? "post" : "posts"

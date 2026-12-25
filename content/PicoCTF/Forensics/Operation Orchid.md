@@ -30,7 +30,7 @@ Running this command on the `2048` offset did not show anything suspicious. Howe
 I continued and tried to use `grep "flag"` to check if there is any file or directory that contains the word "flag" in its name. Indeed, running this command revealed 2 files, `flag.txt` and `flag.txt.enc`.
 ### Unallocated space
 >[!bug] `r/r * 1876(realloc): flag.txt`
->According to the official The Sleuth Kit (TSK) [fls command page](https://wiki.sleuthkit.org/index.php?title=Fls):
+>According to the official The Sleuth Kit (TSK) [fls command page](https://wiki.sleuthkit.org/fls/):
 >```
 >If the file name is in unallocated space of the directory, there will be a '*' between the file type(r/r)
 >and the metadata address.
@@ -166,6 +166,6 @@ The `-d` option tells OpenSSL to decrypt the contents of the input file. This co
 #### References
 - _Salt (cryptography)_. (2024, August 26). Wikipedia. https://en.wikipedia.org/wiki/Salt_(cryptography)
 - _Rainbow table_. (2024, June 23). Wikipedia. https://en.wikipedia.org/wiki/Rainbow_table
-- _Fls - SleuthKitWiki_. (n.d.). https://wiki.sleuthkit.org/index.php?title=Fls
+- _Fls - SleuthKitWiki_. (n.d.). https://wiki.sleuthkit.org/fls/
 - Vconnectit. (2018, September 21). _ash_history – vConnect-IT_. vConnect-IT. https://vconnectit.wordpress.com/tag/ash_history/
 - Lee, M. M. (2024, August 2). _Everything You Need to Know About AES-256 Encryption_. Kiteworks | Your Private Content Network. https://www.kiteworks.com/risk-compliance-glossary/aes-256-encryption/#:~:text=What%20Is%20AES%2D256%20Encryption,decrypt%20a%20block%20of%20messages.

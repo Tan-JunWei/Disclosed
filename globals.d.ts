@@ -13,6 +13,8 @@ export declare global {
   interface Window {
     spaNavigate(url: URL, isBack: boolean = false)
     addCleanup(fn: (...args: any[]) => void)
+    /** Draws the hero scene even without a GPU, for the scripts that capture it. */
+    forceHeroScene?: boolean
     pages: ReturnType<typeof import("./quartz/util/pageCache").createPageCache>
   }
 }

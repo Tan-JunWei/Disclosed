@@ -100,6 +100,18 @@ test("folder and tag pages get distinct, descriptive titles", () => {
   assert.match(tag.description, /^2 posts tagged easy/)
 })
 
+test("a tag page finds its posts when its readable name differs from the tag", () => {
+  const post = page("PicoCTF/Cryptography/morse-code.md", { tags: ["Cryptography", "MorseCode"] })
+  const tag = {
+    slug: "tags/MorseCode" as FullSlug,
+    frontmatter: { title: "Morse Code", tags: [] },
+  } as unknown as QuartzPluginData
+  assert.match(
+    pageSeo(cfg, tag, [post]).description,
+    /^1 post tagged Morse Code on Disclosed, including morse-code/,
+  )
+})
+
 test("posts get TechArticle and BreadcrumbList structured data from real metadata", () => {
   const post = page("PicoCTF/Forensics/Some Challenge.md", {
     tags: ["Forensics", "medium", "pcap"],

@@ -24,6 +24,8 @@ for (const theme of ["dark", "light"]) {
     reducedMotion: "reduce",
     colorScheme: theme,
   })
+  // the site skips the scene without a GPU, which is how this browser runs
+  await page.addInitScript(() => (window.forceHeroScene = true))
   await page.goto(base)
   await page.waitForSelector(".lab-hero[data-scene-ready='true']", { timeout: 60_000 })
   await page.addStyleTag({

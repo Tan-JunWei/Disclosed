@@ -69,4 +69,4 @@ The little-endian representation is `64656B676B` and the big-endian representati
 #### References 
 - _Endianness_. (2024, July 7). Wikipedia. https://en.wikipedia.org/wiki/Endianness
 - GeeksforGeeks. (2024c, May 23). _What is Endianness? BigEndian & LittleEndian_. GeeksforGeeks. https://www.geeksforgeeks.org/little-and-big-endian-mystery/
-- _Tutorial: Character Encoding_. (n.d.). https://dsc.gmu.edu/tutorials-data/tutorial-character-encoding/#:~:text=Just%202%20hex%20characters%20can,prefixed%20with%200x%20%2C%20like%200xC8%20.
+- _Tutorial: Character Encoding_. (n.d.). https://web.archive.org/web/20241112120359/https://dsc.gmu.edu/tutorials-data/tutorial-character-encoding/#:~:text=Just%202%20hex%20characters%20can,prefixed%20with%200x%20%2C%20like%200xC8%20.

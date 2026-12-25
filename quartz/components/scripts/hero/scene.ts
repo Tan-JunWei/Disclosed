@@ -77,25 +77,34 @@ type HeroScene = ReturnType<typeof createScene>
 let live: HeroScene | undefined
 let rebuilds = 0
 
+/**
+ * Without a GPU the browser draws WebGL on the CPU, which freezes the page for seconds before the
+ * scene gives up and stays still. The still image already shows that frame, so it is kept instead.
+ */
+let softwareOnly = false
+
 export function mountHero(root: HTMLElement): () => void {
   if (live?.isLost()) {
     live.dispose()
     live = undefined
   }
-  live ??= createScene(root)
+  if (!live && !softwareOnly) {
+    const output = createOutput(root)
+    softwareOnly = output.software && !window.forceHeroScene
+    if (softwareOnly) {
+      output.renderer.dispose()
+      output.renderer.forceContextLoss()
+    } else live = createScene(root, output)
+  }
+  if (!live) return () => {}
   live.attach(root)
   return () => live?.suspend()
 }
 
-/** Particle trajectories are evaluated entirely in the vertex shader. */
-function createScene(initialRoot: HTMLElement) {
-  let root = initialRoot
-  let stage = root.querySelector<HTMLElement>(".lab-visual")!
+function createOutput(root: HTMLElement) {
   const canvas = root
     .querySelector<HTMLCanvasElement>(".lab-canvas")!
     .cloneNode(false) as HTMLCanvasElement
-  const preference = matchMedia("(prefers-reduced-motion: reduce)")
-  const mobile = matchMedia("(max-width: 600px)")
   const renderer = new WebGLRenderer({
     canvas,
     alpha: true,
@@ -110,10 +119,22 @@ function createScene(initialRoot: HTMLElement) {
   const gl = renderer.getContext()
   const debugInfo = gl.getExtension("WEBGL_debug_renderer_info")
   const software = debugInfo
-    ? /swiftshader|llvmpipe|software/i.test(
+    ? /swiftshader|llvmpipe|software|basic render/i.test(
         String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)),
       )
     : false
+  return { canvas, renderer, gl, software }
+}
+
+/** Particle trajectories are evaluated entirely in the vertex shader. */
+function createScene(
+  initialRoot: HTMLElement,
+  { canvas, renderer, gl, software }: ReturnType<typeof createOutput>,
+) {
+  let root = initialRoot
+  let stage = root.querySelector<HTMLElement>(".lab-visual")!
+  const preference = matchMedia("(prefers-reduced-motion: reduce)")
+  const mobile = matchMedia("(max-width: 600px)")
   const count = mobile.matches || software ? 2800 : 3600
 
   const forms: WireForm[] = []
@@ -776,14 +797,20 @@ function createScene(initialRoot: HTMLElement) {
     const index = (currentIndex + 1) % FORM_COUNT
     const serial = ++correspondenceSerial
     preparing = true
+    const isCurrent = () => !disposed && serial === correspondenceSerial
+    // Two idle tasks instead of one, so building a form does not cost a frame on slower devices.
     whenIdle(() => {
-      if (disposed || serial !== correspondenceSerial) return
-      lineGeometry(index)
-      nodeGeometry(index)
-      void correspond(currentCloud, form(index).cloud).then((cloud) => {
-        if (disposed || serial !== correspondenceSerial) return
-        preparing = false
-        prepared = { index, cloud }
+      if (!isCurrent()) return
+      const { cloud: target } = form(index)
+      whenIdle(() => {
+        if (!isCurrent()) return
+        lineGeometry(index)
+        nodeGeometry(index)
+        void correspond(currentCloud, target).then((cloud) => {
+          if (!isCurrent()) return
+          preparing = false
+          prepared = { index, cloud }
+        })
       })
     })
   }

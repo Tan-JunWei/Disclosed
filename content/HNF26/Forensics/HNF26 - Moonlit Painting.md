@@ -86,7 +86,7 @@ Immediately following the `IEND` chunk (`49 45 4E 44 ae 42 60 82`), the bytes st
 > [!important] Trailer data in PNG files
 > Valid PNG files end at the IEND chunk. Because compliant decoders stop reading there, extra data appended to the file does not alter the displayed image, making it a reliable way to hide files or archives.
 >
-> Reference: [HackTricks - Steganography Tricks](https://hacktricks.wiki/en/forensics/basic-forensic-methodology/stego-tricks.html)
+> Reference: [HackTricks - Image Steganography](https://hacktricks.wiki/en/stego/images/index.html)
 
 I ran `unzip` directly on the PNG image:
 

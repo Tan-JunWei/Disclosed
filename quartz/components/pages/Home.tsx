@@ -54,6 +54,19 @@ function pct(count: number, total: number): number {
   return total === 0 ? 0 : Math.round((count / total) * 100)
 }
 
+/**
+ * A lazy image waits for the first layout, which waits for the stylesheet. This fetches the current
+ * theme's still image while the page is parsing, and leaves the other theme's alone.
+ */
+const POSTER_SCRIPT = `{
+  const theme = document.documentElement.getAttribute("saved-theme")
+  const poster = document.querySelector('.lab-poster[data-theme="' + theme + '"]')
+  if (poster) poster.loading = "eager"
+}`
+
+/** Preact's types do not know this attribute yet. */
+const fetchPriority = (fetchpriority: "high" | "low") => ({ fetchpriority })
+
 function KpiArrow() {
   return (
     <svg
@@ -656,8 +669,8 @@ const Home: QuartzComponent = (props: QuartzComponentProps) => {
           </div>
         </div>
         <div class="lab-visual" aria-hidden="true">
-          {/* fetched while the HTML is still parsing, instead of after the scripts have run */}
-          <link rel="modulepreload" href={heroModule} />
+          {/* fetched while the HTML is still parsing, but behind the styles, fonts and still image */}
+          <link rel="modulepreload" href={heroModule} {...fetchPriority("low")} />
           <canvas class="lab-canvas" data-module-src={heroModule} />
           {/* the scene's first frame, shown until the live one has drawn (scripts/hero-poster.mjs) */}
           {["dark", "light"].map((theme) => (
@@ -669,9 +682,11 @@ const Home: QuartzComponent = (props: QuartzComponentProps) => {
               height="310"
               alt=""
               loading="lazy"
+              {...fetchPriority("high")}
               decoding="async"
             />
           ))}
+          <script dangerouslySetInnerHTML={{ __html: POSTER_SCRIPT }} />
         </div>
         <figure class="lab-motto">
           <blockquote lang="zh">书山有路勤为径，学海无涯苦作舟</blockquote>
