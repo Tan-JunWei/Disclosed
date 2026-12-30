@@ -24,7 +24,21 @@ async function showGraph(container: string, slug: FullSlug) {
   }
 }
 
+/** How long the dialog takes to fade out, matching graph.scss (ms). */
+const CLOSE_MS = 160
+let closeTimer = 0
+/** The tidying left over from the last close, run once the dialog is out of sight. */
+let finishClose: (() => void) | undefined
+
+function flushClose() {
+  clearTimeout(closeTimer)
+  finishClose?.()
+  finishClose = undefined
+}
+
 function renderGlobalGraph() {
+  // reopened while still fading out
+  flushClose()
   const slug = getFullSlug(window)
   const container = document.getElementById("global-graph-outer")
   const sidebar = container?.closest(".sidebar") as HTMLElement
@@ -61,8 +75,12 @@ function renderGlobalGraph() {
     document.removeEventListener("keydown", handleKey)
     container?.removeEventListener("click", handleBackdrop)
     const graph = document.getElementById("global-graph-container")
-    if (sidebar) sidebar.style.zIndex = "unset"
-    if (graph) void view?.then((module) => module.clearGraph(graph))
+    // the graph and the sidebar's stacking order stay as they are until the fade is over
+    finishClose = () => {
+      if (sidebar) sidebar.style.zIndex = "unset"
+      if (graph) void view?.then((module) => module.clearGraph(graph))
+    }
+    closeTimer = window.setTimeout(flushClose, CLOSE_MS)
     document.getElementById("global-graph-icon")?.focus()
   }
 
@@ -70,6 +88,7 @@ function renderGlobalGraph() {
   container?.addEventListener("click", handleBackdrop)
   if (closeButton) closeButton.onclick = hideGlobalGraph
   window.addCleanup(() => {
+    flushClose()
     document.removeEventListener("keydown", handleKey)
     container?.removeEventListener("click", handleBackdrop)
   })

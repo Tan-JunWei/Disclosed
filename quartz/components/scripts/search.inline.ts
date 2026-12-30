@@ -189,22 +189,40 @@ document.addEventListener("nav", async (e: CustomEventMap["nav"]) => {
     preview?.replaceChildren()
   }
 
+  // how long the dialog takes to fade out, matching search.scss (ms)
+  const CLOSE_MS = 160
+  let closeTimer = 0
+  let finishClose: (() => void) | undefined
+
+  function flushClose() {
+    clearTimeout(closeTimer)
+    finishClose?.()
+    finishClose = undefined
+  }
+
   function hideSearch() {
+    flushClose()
     searchRequest++
     container?.classList.remove("active")
     searchButton?.setAttribute("aria-expanded", "false")
-    if (searchBar) {
-      searchBar.value = "" // clear the input when we dismiss the search
+    // what is on screen stays as it is until the fade is over, then the dialog is reset
+    finishClose = () => {
+      if (searchBar) {
+        searchBar.value = "" // clear the input when we dismiss the search
+      }
+      if (sidebar) {
+        sidebar.style.zIndex = "unset"
+      }
+      showSuggestions()
     }
-    if (sidebar) {
-      sidebar.style.zIndex = "unset"
-    }
-    showSuggestions()
+    closeTimer = window.setTimeout(flushClose, CLOSE_MS)
 
     searchButton?.focus()
   }
 
   function showSearch(searchTypeNew: SearchType) {
+    // reopened while still fading out
+    flushClose()
     if (sidebar) {
       sidebar.style.zIndex = "1"
     }
@@ -526,6 +544,7 @@ document.addEventListener("nav", async (e: CustomEventMap["nav"]) => {
   suggestions?.addEventListener("click", useSuggestedTopic)
   window.addCleanup(() => suggestions?.removeEventListener("click", useSuggestedTopic))
   window.addCleanup(() => {
+    flushClose()
     searchRequest++
     previewRequest++
   })

@@ -12,6 +12,7 @@ import { lazyModuleSrc } from "../../util/resources"
 import { tagColorVars } from "../../util/tagColor"
 import { FullSlug, joinSegments, pathToRoot, resolveRelative } from "../../util/path"
 import chalk from "chalk"
+import { HeroLogo } from "./HeroLogo"
 import style from "../styles/home.scss"
 // @ts-ignore
 import tooltipScript from "../scripts/chartTooltip.inline"
@@ -655,7 +656,9 @@ const Home: QuartzComponent = (props: QuartzComponentProps) => {
               <span class="lab-owner-role">LinkedIn</span>
             </span>
           </a>
-          <h1 id="lab-title">{cfg.pageTitle}</h1>
+          <h1 id="lab-title">
+            <HeroLogo title={cfg.pageTitle} />
+          </h1>
           <p class="lab-description">{SITE.description}</p>
           <div class="lab-hero-links">
             <a class="lab-explore" href={exploreHref}>

@@ -168,6 +168,8 @@ function createScene(
     uLineResolution: { value: new Vector2(1, 1) },
     uDensity: { value: 1 },
     uSwirl: { value: 1 },
+    uLight: { value: 0 },
+    uBrand: { value: 0 },
     uFlowSeed: { value: 0 },
     // pointer over the stage in clip space, z = how strongly it pushes (0 when away or touch)
     uPointer: { value: new Vector3() },
@@ -391,6 +393,7 @@ function createScene(
   }
   function setGuides(sourceIndex: number, targetIndex: number) {
     common.uSourceForm.value = sourceIndex
+    common.uBrand.value = sourceIndex === 4 || targetIndex === 4 ? 1 : 0
     common.uTargetForm.value = targetIndex
     outgoing.material.uniforms.uForm.value = outgoingNodes.material.uniforms.uForm.value =
       sourceIndex
@@ -553,7 +556,8 @@ function createScene(
     }),
   )
   const isLight = () => document.documentElement.getAttribute("saved-theme") !== "dark"
-  const theme = { uniform: { value: isLight() ? 1 : 0 }, target: isLight() ? 1 : 0 }
+  common.uLight.value = isLight() ? 1 : 0
+  const theme = { uniform: common.uLight, target: common.uLight.value }
   const finalMaterial = ownMaterial(
     new ShaderMaterial({
       uniforms: {
@@ -563,6 +567,7 @@ function createScene(
         tParticles: { value: particleTarget.texture },
         uTime: common.uTime,
         uLight: theme.uniform,
+        uBrand: common.uBrand,
       },
       vertexShader: fullscreenVertex,
       fragmentShader: compositeFragment,

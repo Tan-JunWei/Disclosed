@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Tan-JunWei/Disclosed/v4/quartz/static/logo-dark.svg?v=c5ca44f8" />
-    <img width="268" height="50" src="https://raw.githubusercontent.com/Tan-JunWei/Disclosed/v4/quartz/static/logo.svg?v=c5ca44f8" alt="Disclosed" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Tan-JunWei/Disclosed/v4/docs/logo-animated-dark.svg" />
+    <img width="268" height="50" src="https://raw.githubusercontent.com/Tan-JunWei/Disclosed/v4/docs/logo-animated.svg" alt="Disclosed" />
   </picture>
 </h1>
 

@@ -34,13 +34,19 @@ const SWITCH_DELAY = 90
 const LEAVE_DELAY = 180
 const HOVER_FADE = 280
 /**
- * Drawing a tick costs far more than computing it, so most of the layout is worked out before the
- * graph first appears and only the last, gentle part is animated. These are d3 "alpha" values, which
- * fall from 1 as the layout cools. A large graph stops at the time budget and animates the rest.
+ * The layout opens out from a tight cluster, and that spread is what makes the graph feel alive. The
+ * first, most violent steps are worked out before it appears and the rest are animated. A fixed
+ * number of steps, rather than a time budget, keeps the movement alike on fast and slow devices.
  */
-const SETTLED_ALPHA = 0.05
-const STOP_ALPHA = 0.02
-const SETTLE_BUDGET_MS = 40
+const HIDDEN_TICKS = 10
+/** The d3 "alpha" at which the layout comes to rest. It falls from 1 as the layout cools. */
+const STOP_ALPHA = 0.01
+/** Screens this narrow open the full graph zoomed out far enough to show all of it. */
+const NARROW_SCREEN = "(max-width: 800px)"
+/** Room kept between the outermost nodes and the edge of the panel, on screen (px). */
+const FIT_MARGIN = 24
+/** How much of the remaining distance the zoom covers on each step while it follows the layout. */
+const FIT_EASE = 0.12
 
 let relationshipIndex: Promise<RelationshipIndex> | undefined
 const graphRenderVersions = new WeakMap<HTMLElement, number>()
@@ -218,13 +224,15 @@ export async function renderGraph(container: string, fullSlug: FullSlug) {
   const drag = (simulation: d3.Simulation<NodeData, LinkData>) => {
     function dragstarted(event: NodeDragEvent, d: NodeData) {
       if (!event.active) simulation.alphaTarget(1).restart()
+      fitting = false
       d.fx = d.x
       d.fy = d.y
     }
 
     function dragged(event: NodeDragEvent, d: NodeData) {
-      d.fx = event.x
-      d.fy = event.y
+      // pointer movement is measured on screen, so scale it to keep the node under a zoomed finger
+      d.fx = d.fx! + event.dx / zoomK
+      d.fy = d.fy! + event.dy / zoomK
     }
 
     function dragended(event: NodeDragEvent, d: NodeData) {
@@ -249,6 +257,8 @@ export async function renderGraph(container: string, fullSlug: FullSlug) {
   let connectedNodes: SimpleSlug[] = []
   // current zoom level, so a hovered label can be kept inside the panel
   let zoomK = 1
+  // whether the zoom is still following the layout. It lets go as soon as the reader takes over
+  let fitting = depth < 0 && window.matchMedia(NARROW_SCREEN).matches
 
   let hovered: { el: SVGCircleElement; d: NodeData } | undefined
   let enterTimer = 0
@@ -440,26 +450,48 @@ export async function renderGraph(container: string, fullSlug: FullSlug) {
     labelById.set(d.id, this as SVGTextElement)
   })
 
+  function applyTransform(transform: d3.ZoomTransform) {
+    link.attr("transform", transform.toString())
+    node.attr("transform", transform.toString())
+    zoomK = transform.k
+    labels
+      .attr("transform", transform.toString())
+      .style("opacity", labelOpacity(transform.k))
+      .style("stroke-width", haloWidth(transform.k))
+  }
+
   // set panning
-  if (enableZoom) {
-    svg.call(
-      d3
-        .zoom<SVGSVGElement, NodeData>()
-        .extent([
-          [0, 0],
-          [width, height],
-        ])
-        .scaleExtent([0.25, 4])
-        .on("zoom", ({ transform }) => {
-          link.attr("transform", transform)
-          node.attr("transform", transform)
-          zoomK = transform.k
-          labels
-            .attr("transform", transform)
-            .style("opacity", labelOpacity(transform.k))
-            .style("stroke-width", haloWidth(transform.k))
-        }),
+  const zoom = d3
+    .zoom<SVGSVGElement, NodeData>()
+    .extent([
+      [0, 0],
+      [width, height],
+    ])
+    .scaleExtent([0.25, 4])
+    .on("zoom", ({ transform, sourceEvent }) => {
+      // a pinch, wheel or pan from the reader, rather than the automatic fit
+      if (sourceEvent) fitting = false
+      applyTransform(transform)
+    })
+  if (enableZoom) svg.call(zoom)
+
+  /** Moves the zoom `ease` of the way towards showing every node. */
+  function fit(ease: number) {
+    const [left, right] = d3.extent(graphData.nodes, (d) => d.x!)
+    const [top, bottom] = d3.extent(graphData.nodes, (d) => d.y!)
+    if (left === undefined || top === undefined) return
+    const margin = (2 * FIT_MARGIN) / scale
+    const target = Math.min(
+      (width / scale - margin) / (right! - left),
+      (height / scale - margin) / (bottom! - top),
+      1,
     )
+    const k = zoomK + (target - zoomK) * ease
+    const transform = d3.zoomIdentity.scale(k).translate(-(left + right!) / 2, -(top + bottom!) / 2)
+    // a large graph may need to go further out than the usual limit, and pinching starts from there
+    zoom.scaleExtent([Math.min(0.25, k), 4])
+    if (enableZoom) svg.call(zoom.transform, transform)
+    else applyTransform(transform)
   }
 
   function draw() {
@@ -472,10 +504,18 @@ export async function renderGraph(container: string, fullSlug: FullSlug) {
       .attr("y2", (d: any) => d.target.y)
     node.attr("cx", (d: any) => d.x).attr("cy", (d: any) => d.y)
     labels.attr("x", (d: any) => d.x).attr("y", (d: any) => d.y)
+    if (fitting) fit(FIT_EASE)
   }
 
-  const deadline = performance.now() + SETTLE_BUDGET_MS
-  while (simulation.alpha() > SETTLED_ALPHA && performance.now() < deadline) simulation.tick()
-  draw()
-  simulation.on("tick", draw).restart()
+  simulation.on("tick", draw)
+  // with reduced motion the graph appears already laid out
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    while (simulation.alpha() > STOP_ALPHA) simulation.tick()
+    draw()
+    if (fitting) fit(1)
+  } else {
+    simulation.tick(HIDDEN_TICKS)
+    draw()
+    simulation.restart()
+  }
 }

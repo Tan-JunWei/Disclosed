@@ -539,6 +539,7 @@ export const edgeVertex = /* glsl */ `
 
 export const edgeFragment = /* glsl */ `
   uniform float uProgress;
+  uniform float uLight;
   uniform float uForm;
   uniform float uRole;
   uniform float uTime;
@@ -925,6 +926,13 @@ export const edgeFragment = /* glsl */ `
     vec3 color = mix(uBlue,uLavender,clamp(0.20+min(pulse*gain*0.10,0.24)+tintShift,0.0,1.0));
     color = mix(color, accent, accentMix);
     color = mix(color, vec3(1.0), whiten);
+    // On paper the composite darkens every hue into an ink, which turns yellow to olive. The
+    // language badges are tagged with a pure colour here so it can print their brand colours instead.
+    // Waiting until the theme has all but faded to light keeps the tags off the dark layer.
+    if (vChannel > 17.5 && vChannel < 20.5) {
+      vec3 tag = vChannel < 18.5 ? vec3(0.0, 1.0, 0.0) : (vChannel < 19.5 ? vec3(1.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0));
+      color = mix(color, tag, step(0.97, uLight));
+    }
     // Cross-section: a hot, near-white filament runs down the middle of a richer, more saturated
     // sheath. The filament carries the HDR energy (and so the bloom), the sheath gives the stroke a
     // crisp coloured edge, so outlines read as sharp lit tubes rather than flat pale bands.
@@ -1057,6 +1065,8 @@ export const compositeFragment = /* glsl */ `
   uniform float uTime;
   // 0 = dark theme (light glowing on a night ground), 1 = light theme (coloured ink on paper)
   uniform float uLight;
+  // 1 while the code shape and its language badges are on screen
+  uniform float uBrand;
   varying vec2 vUv;
   vec3 toSRGB(vec3 v) {
     return mix(v * 12.92, 1.055 * pow(max(v, 0.0), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), v));
@@ -1121,6 +1131,18 @@ export const compositeFragment = /* glsl */ `
     vec3 azure = vec3(0.09, 0.5, 0.9);
     return mix(azure, pow(hue, vec3(1.3)) * 0.88, colourful);
   }
+  // Swaps the ink for a badge's brand colour where the light carries its tag: green for Python,
+  // yellow for JavaScript, red for PHP.
+  vec3 brandColour(vec3 ink, vec3 light) {
+    vec3 hue = light / max(max(max(light.r, light.g), light.b), 1e-5);
+    float python = smoothstep(0.2, 0.45, hue.g - max(hue.r, hue.b));
+    float javascript = smoothstep(0.2, 0.45, min(hue.r, hue.g) - hue.b);
+    float php = smoothstep(0.2, 0.45, hue.r - max(hue.g, hue.b));
+    ink = mix(ink, vec3(55.0, 118.0, 171.0) / 255.0, python * uBrand);
+    // a shade deeper than the logo's #f7df1e, which is too faint as a thin line on paper
+    ink = mix(ink, vec3(234.0, 188.0, 0.0) / 255.0, javascript * uBrand);
+    return mix(ink, vec3(119.0, 123.0, 180.0) / 255.0, php * uBrand);
+  }
   void main() {
     vec2 drift = vec2(uTime * 0.025, -uTime * 0.018);
     float mist = noise(vUv * 7.0 + drift);
@@ -1161,13 +1183,15 @@ export const compositeFragment = /* glsl */ `
     vec3 day = paper;
     vec3 haze = texture2D(tBloom, vUv).rgb * 0.30 + aura * 0.06;
     float hazePeak = max(max(haze.r, haze.g), haze.b);
-    day = mix(day, inkColour(haze, 0.0), inkCover(haze, 1.6) * 0.16);
+    day = mix(day, brandColour(inkColour(haze, 0.0), haze), inkCover(haze, 1.6) * 0.16);
     // the glow of a flare: only light well above an ordinary stroke's halo reaches the paper
-    day = mix(day, mix(litColour(haze), vec3(1.0), 0.35), smoothstep(0.06, 0.26, hazePeak) * 0.55);
+    vec3 flare = mix(brandColour(litColour(haze), haze), vec3(1.0), 0.35);
+    day = mix(day, flare, smoothstep(0.06, 0.26, hazePeak) * 0.55);
     vec3 lines = texture2D(tScene, vUv).rgb;
     float lineCover = inkCover(lines, 2.4);
     float lineLit = smoothstep(1.2, 2.6, max(max(lines.r, lines.g), lines.b));
-    day = mix(day, mix(inkColour(lines, lineCover), litColour(lines), lineLit), lineCover);
+    vec3 lineInk = mix(inkColour(lines, lineCover), litColour(lines), lineLit);
+    day = mix(day, brandColour(lineInk, lines), lineCover);
     float sparkCover = inkCover(particles, 2.0);
     float sparkLit = smoothstep(0.25, 1.0, max(max(particles.r, particles.g), particles.b));
     day = mix(

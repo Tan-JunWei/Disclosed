@@ -16,12 +16,145 @@
 
   h1 {
     margin: 1.1rem 0 1rem;
-    font-family: var(--headerFont);
-    font-size: 2.25rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    line-height: 1.15;
-    color: #edf1f5;
+    line-height: 0;
+  }
+}
+
+// the animated wordmark (pages/HeroLogo.tsx), in the colours of static/logo-dark.svg
+.lab-logo {
+  --logo-ink: #ebebec;
+  --logo-mark: #ada1ed;
+  --logo-trace: #8ec8d1;
+  --logo-signal: #f4feff;
+  --logo-brass-light: #ffd27a;
+  --logo-brass-mid: #f0a52e;
+  --logo-brass-dark: #c87a12;
+  display: block;
+  width: 13rem;
+  max-width: 100%;
+  height: auto;
+
+  .lab-logo-mark {
+    fill: var(--logo-mark);
+  }
+  .lab-logo-letters {
+    fill: var(--logo-ink);
+  }
+  .lab-logo-brass-light {
+    stop-color: var(--logo-brass-light);
+  }
+  .lab-logo-brass-mid {
+    stop-color: var(--logo-brass-mid);
+  }
+  .lab-logo-brass-dark {
+    stop-color: var(--logo-brass-dark);
+  }
+  // both rest out of sight, leaving the letter as it is in the static logo
+  .lab-logo-lock {
+    opacity: 0;
+    animation: lab-logo-lock 8s ease-in-out infinite;
+  }
+  .lab-logo-shine {
+    opacity: 0;
+    animation: lab-logo-shine 8s ease-in-out infinite;
+  }
+  .lab-logo-trace {
+    fill: var(--logo-trace);
+  }
+  .lab-logo-cursor {
+    fill: var(--logo-mark);
+    animation: lab-logo-blink 1.1s step-end infinite;
+  }
+  .lab-logo-chevron {
+    fill: var(--logo-trace);
+    animation: lab-logo-prompt 2.2s ease-in-out infinite;
+  }
+  .lab-logo-pulses path {
+    fill: none;
+    stroke: var(--logo-signal);
+    stroke-width: 3.6;
+    stroke-linecap: round;
+    stroke-dasharray: 30 170;
+    animation: lab-logo-signal 3.3s linear infinite;
+  }
+  .lab-logo-nodes circle {
+    fill: var(--logo-trace);
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: lab-logo-node 3.3s ease-out infinite;
+  }
+}
+
+// a dash starts just before the open end of its trace and runs on into the node
+@keyframes lab-logo-signal {
+  from {
+    stroke-dashoffset: 30;
+  }
+  to {
+    stroke-dashoffset: -170;
+  }
+}
+
+// timed to the signal above, which reaches the node about halfway through
+@keyframes lab-logo-node {
+  0%,
+  45%,
+  90%,
+  100% {
+    fill: var(--logo-trace);
+    transform: scale(1);
+  }
+  60% {
+    fill: var(--logo-signal);
+    transform: scale(1.45);
+  }
+}
+
+// the lock warms to brass, the shine crosses it while it is brass, then it cools again
+@keyframes lab-logo-lock {
+  0%,
+  10%,
+  90%,
+  100% {
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: 1;
+  }
+}
+
+@keyframes lab-logo-shine {
+  0%,
+  34% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  64%,
+  100% {
+    opacity: 1;
+    transform: translateX(106px);
+  }
+}
+
+// the prompt only tints its cut-outs, so the change stays quiet
+@keyframes lab-logo-blink {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes lab-logo-prompt {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.35;
   }
 }
 
@@ -402,8 +535,14 @@
     color: var(--darkgray);
   }
 
-  .lab-hero-copy h1 {
-    color: var(--dark);
+  .lab-logo {
+    --logo-ink: #202d35;
+    --logo-mark: #614b91;
+    --logo-trace: #358f9c;
+    --logo-signal: #9ff3ff;
+    --logo-brass-light: #f2b84b;
+    --logo-brass-mid: #d68a14;
+    --logo-brass-dark: #a86306;
   }
 
   .home-page a.lab-owner {
@@ -896,9 +1035,6 @@ a.lab-route {
   }
   .lab-hero-copy {
     padding: 1.5rem 1.5rem 0;
-    h1 {
-      font-size: 2rem;
-    }
   }
   .lab-description {
     max-width: 24rem;
@@ -921,6 +1057,17 @@ a.lab-route {
   .lab-hero *,
   .lab-hero {
     transition: none !important;
+  }
+  // a still logo: the same picture as static/logo.svg
+  .lab-logo * {
+    animation: none !important;
+  }
+  .lab-logo-pulses,
+  .lab-logo-lock,
+  .lab-logo-shine,
+  .lab-logo-chevron,
+  .lab-logo-cursor {
+    display: none;
   }
   .lab-hero .hd-kpi-arrow {
     transform: none !important;
