@@ -4,7 +4,14 @@ import { GlobalConfiguration } from "../cfg"
 import { QuartzPluginData } from "../plugins/vfile"
 import { FilePath, FullSlug, slugifyFilePath } from "./path"
 import { absoluteAssetUrl, absoluteUrl, basePath, siteUrl } from "./siteUrl"
-import { documentTitle, lastModified, pageSeo, serializeJsonLd, truncate } from "./seo"
+import {
+  documentTitle,
+  isThinListing,
+  lastModified,
+  pageSeo,
+  serializeJsonLd,
+  truncate,
+} from "./seo"
 import { imageSize } from "./imageSize"
 import { altFromFileName } from "../plugins/transformers/images"
 import { generateSiteMap, listingSlugs } from "../plugins/emitters/contentIndex"
@@ -207,4 +214,15 @@ test("alt text falls back to a readable file name", () => {
     "PicoCTF file types 2",
   )
   assert.equal(altFromFileName("./Readme%20Stats.png?x=1"), "Readme Stats")
+})
+
+test("tag pages with a single post are kept out of search results", () => {
+  const files = [
+    page("Notes/One.md", { tags: ["rare", "common"] }),
+    page("Notes/Two.md", { tags: ["common"] }),
+  ]
+  assert.equal(isThinListing("tags/rare" as FullSlug, files), true)
+  assert.equal(isThinListing("tags/common" as FullSlug, files), false)
+  assert.equal(isThinListing("tags/index" as FullSlug, files), false)
+  assert.equal(isThinListing("Notes/One" as FullSlug, files), false)
 })

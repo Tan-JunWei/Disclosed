@@ -421,7 +421,10 @@ export default ((opts?: Options) => {
         </div>
         <p class="footer-meta">
           <span>
-            © {year} {SITE.author.name}
+            © {year}{" "}
+            <a class="footer-link" href={SITE.author.url} rel="author">
+              {SITE.author.name}
+            </a>
           </span>
           <span aria-hidden="true">·</span>
           <a class="footer-link" href={SITE.license} rel="license">

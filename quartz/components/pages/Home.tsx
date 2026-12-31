@@ -645,15 +645,15 @@ const Home: QuartzComponent = (props: QuartzComponentProps) => {
         <div class="lab-hero-copy">
           <a
             class="lab-owner"
-            href="https://www.linkedin.com/in/jun-wei-tan"
+            href={SITE.author.url}
             target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Jun Wei Tan on LinkedIn (opens in a new tab)"
+            rel="author noopener"
+            aria-label="Jun Wei Tan's portfolio (opens in a new tab)"
           >
             <img class="lab-avatar" src={`${staticDir}/avatar.jpg`} width="40" height="40" alt="" />
             <span class="lab-owner-text">
-              <span class="lab-owner-name">Jun Wei Tan</span>
-              <span class="lab-owner-role">LinkedIn</span>
+              <span class="lab-owner-name">{SITE.author.name}</span>
+              <span class="lab-owner-role">Portfolio</span>
             </span>
           </a>
           <h1 id="lab-title">

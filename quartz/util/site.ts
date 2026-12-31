@@ -8,6 +8,8 @@ export const SITE = {
   featuredSection: "Vulnerability Research",
   author: {
     name: "Jun Wei Tan",
+    alternateName: "Tan Jun Wei",
+    url: "https://nepz.dev",
     profiles: ["https://github.com/Tan-JunWei", "https://www.linkedin.com/in/jun-wei-tan"],
   },
   /** License of the written content, shown in the footer and declared in structured data. */

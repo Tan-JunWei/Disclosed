@@ -86,7 +86,7 @@ function folderLabel({ section, category }: FolderInfo): string | undefined {
   if (!category) {
     return `${section.searchLabel ? `${section.searchLabel} ${plural}` : section.label} by Category`
   }
-  return [section.searchLabel, category, plural].filter(Boolean).join(" ")
+  return [section.searchLabel, categoryName(section, category), plural].filter(Boolean).join(" ")
 }
 
 export function documentTitle(
@@ -125,6 +125,18 @@ function filesTagged(files: QuartzPluginData[], tag: string): QuartzPluginData[]
       (t) => t.toLowerCase() === wanted || t.toLowerCase().startsWith(`${wanted}/`),
     ),
   )
+}
+
+/** A tag page listing a single post says nothing the post does not, so search engines skip it. */
+export function isThinListing(slug: FullSlug, files: QuartzPluginData[]): boolean {
+  if (!slug.startsWith("tags/") || slug === "tags/index") return false
+  return filesTagged(files, slug.slice("tags/".length)).length < 2
+}
+
+/** A folder such as "Sherlocks" adds nothing to a section already named "HackTheBox Sherlock". */
+function categoryName(section: Section | undefined, category: string): string | undefined {
+  const repeated = section?.searchLabel?.endsWith(category.replace(/s$/, ""))
+  return repeated ? undefined : category
 }
 
 /** The most used technique tags in a list of posts, leaving out the category itself. */
@@ -179,7 +191,7 @@ export function metaDescription(
       const { section, category, posts } = info
       if (!posts.length) break
       const subject = category
-        ? [section?.searchLabel, category].filter(Boolean).join(" ")
+        ? [section?.searchLabel, categoryName(section, category)].filter(Boolean).join(" ")
         : (section?.searchLabel ?? section?.label ?? "")
       const noun =
         posts.length === 1 ? (section?.noun.one ?? "post") : (section?.noun.many ?? "posts")
@@ -190,7 +202,8 @@ export function metaDescription(
             posts.map((entry) => entry.title),
             posts.length,
           )}`
-      return truncate(`${posts.length} ${subject} ${noun}${detail}.`)
+      const grouping = category ? "" : " by category"
+      return truncate(`${posts.length} ${subject} ${noun}${grouping}${detail}.`)
     }
     case "tag": {
       if (slug === "tags/index") return truncate(`Every tag used on ${cfg.pageTitle}.`)
@@ -258,7 +271,8 @@ function structuredData(
       "@type": "Person",
       "@id": authorId,
       name: SITE.author.name,
-      url: home,
+      alternateName: SITE.author.alternateName,
+      url: SITE.author.url,
       sameAs: SITE.author.profiles,
     },
     {
@@ -338,7 +352,10 @@ export function pageSeo(
     title,
     description: metaDescription(cfg, file, allFiles, entries, post),
     canonical: absoluteUrl(cfg.baseUrl, file.slug!),
-    robots: kind === "notFound" ? "noindex, follow" : "index, follow, max-image-preview:large",
+    robots:
+      kind === "notFound" || isThinListing(file.slug!, allFiles)
+        ? "noindex, follow"
+        : "index, follow, max-image-preview:large",
     image: {
       url: absoluteAssetUrl(cfg.baseUrl, OG_IMAGE.path),
       width: OG_IMAGE.width,

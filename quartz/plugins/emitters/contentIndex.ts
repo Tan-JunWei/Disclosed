@@ -4,7 +4,7 @@ import { getDate } from "../../components/Date"
 import { escapeHTML } from "../../util/escape"
 import { FilePath, FullSlug, SimpleSlug, joinSegments } from "../../util/path"
 import { absoluteAssetUrl, absoluteUrl } from "../../util/siteUrl"
-import { lastModified } from "../../util/seo"
+import { lastModified, isThinListing } from "../../util/seo"
 import { SITE } from "../../util/site"
 import { QuartzPluginData } from "../vfile"
 import { QuartzEmitterPlugin } from "../types"
@@ -199,7 +199,9 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<Options>> = (opts) => {
                 slug: file.data.slug!,
                 lastmod: lastModified(file.data),
               })),
-              ...listingSlugs(files).map((slug) => ({ slug })),
+              ...listingSlugs(files)
+                .filter((slug) => !isThinListing(slug, files))
+                .map((slug) => ({ slug })),
             ]),
             slug: "sitemap" as FullSlug,
             ext: ".xml",
